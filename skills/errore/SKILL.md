@@ -198,6 +198,7 @@ class NotFoundError extends errore.createTaggedError({
 
 > `createTaggedError` gives you `_tag`, typed `$variable` properties, `cause`, `findCause`, `toJSON`, fingerprinting, and a static `.is()` type guard — all for free.
 > Omit `message` to let the caller provide it at construction time: `new MyError({ message: 'details' })`. The fingerprint stays stable.
+> Every class also accepts an optional `message` next to `cause` to replace the template message for one instance: `new NotFoundError({ id, database, message: 'custom text', cause })`. Variables stay required; `messageTemplate` and the fingerprint do not change. If the template uses `$message`, `message` is that variable instead.
 > Reserved variable names that cannot be used in templates: `$_tag`, `$name`, `$stack`, `$cause`.
 
 **Instance properties:**

@@ -209,6 +209,11 @@ class EmptyError extends errore.createTaggedError({
 }) {}
 new EmptyError() // no args required
 
+// Override the message for one instance with `message`
+const sendErr = new EmptyError({ message: 'Failed to notify about order', cause: originalError })
+sendErr.message // 'Failed to notify about order'
+sendErr.messageTemplate // 'Something went wrong' (fingerprint stays stable)
+
 // Message omitted — caller provides it at construction time
 class GenericError extends errore.createTaggedError({
   name: 'GenericError',
@@ -238,6 +243,17 @@ const err = new HttpError({ status: 404 })
 err.statusCode // 500 (inherited from AppError)
 err instanceof AppError // true
 ```
+
+**Constructor args** are the template variables plus two optional keys:
+
+| Key       | Type      | Effect                                                              |
+| --------- | --------- | ------------------------------------------------------------------- |
+| `cause`   | `unknown` | The wrapped error, set as `err.cause`                               |
+| `message` | `string`  | Replaces the template message for this instance, used as plain text |
+
+Template variables stay **required** when you pass `message`, and they are still set as properties. A class with no variables keeps its args optional.
+
+`$message` is still a normal template variable. A template that uses it (`'Upload failed: $message'`, or the default when `message` is omitted) requires `message` and interpolates it, so that class has no separate override.
 
 **Reserved variable names:** `$_tag`, `$name`, `$stack`, `$cause` cannot be used in message templates — they conflict with Error internals.
 

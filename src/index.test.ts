@@ -1073,6 +1073,69 @@ describe('createTaggedError factory', () => {
     expect(err.stack).toContain('Caused by:')
   })
 
+  test('message arg overrides a template without variables', () => {
+    const SendError = createTaggedError({
+      name: 'SendError',
+      message: 'Failed to send message.',
+    })
+    const cause = new Error('socket closed')
+
+    const err = new SendError({
+      message: 'Failed to notify about completed order.',
+      cause,
+    })
+
+    expect(err.message).toBe('Failed to notify about completed order.')
+    expect(err.cause).toBe(cause)
+    // The class template still groups the error
+    expect(err.messageTemplate).toBe('Failed to send message.')
+    expect(err.fingerprint).toEqual(['SendError', 'Failed to send message.'])
+
+    // Args stay optional, and a missing message keeps the template
+    expect(new SendError().message).toBe('Failed to send message.')
+    expect(new SendError({ cause }).message).toBe('Failed to send message.')
+    expect(new SendError({ message: undefined }).message).toBe(
+      'Failed to send message.',
+    )
+  })
+
+  test('message arg overrides a template with variables', () => {
+    const NotFoundError = createTaggedError({
+      name: 'NotFoundError',
+      message: 'User $id not found',
+    })
+
+    const err = new NotFoundError({ id: '123', message: 'No such user: $id' })
+
+    // The override is used as is, it is not a template
+    expect(err.message).toBe('No such user: $id')
+    expect(err.id).toBe('123')
+    expect(err.toJSON()).toMatchObject({
+      message: 'No such user: $id',
+      messageTemplate: 'User $id not found',
+      fingerprint: ['NotFoundError', 'User $id not found'],
+      id: '123',
+    })
+
+    // @ts-expect-error template variables stay required next to message
+    new NotFoundError({ message: 'No such user' })
+    // @ts-expect-error the override must be a string
+    new NotFoundError({ id: '123', message: 404 })
+  })
+
+  test('$message in the template stays a required variable', () => {
+    const FlexError = createTaggedError({
+      name: 'FlexError',
+      message: 'Error: $message',
+    })
+
+    expect(new FlexError({ message: 'something broke' }).message).toBe(
+      'Error: something broke',
+    )
+    // @ts-expect-error message is a template variable here, not an optional override
+    new FlexError()
+  })
+
   test('creates error with interpolated message', () => {
     const NotFoundError = createTaggedError({
       name: 'NotFoundError',

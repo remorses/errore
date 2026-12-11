@@ -118,9 +118,13 @@ type VarProps<Msg extends string> =
     : { [K in ExtractVars<Msg>]: string | number }
 
 /**
- * Props with optional cause for error chaining.
+ * Constructor args: template variables, optional cause, optional message override.
+ * A template that uses $message has no override: there `message` is the variable.
  */
-type PropsWithCause<Msg extends string> = VarProps<Msg> & { cause?: unknown }
+type ConstructorArgs<Msg extends string> = VarProps<Msg> &
+  ('message' extends ExtractVars<Msg> ? {} : { message?: string }) & {
+    cause?: unknown
+  }
 
 /**
  * Any class that extends Error
@@ -158,8 +162,8 @@ export type FactoryTaggedErrorClass<
 > = {
   new (
     ...args: ExtractVars<Msg> extends never
-      ? [args?: { cause?: unknown }]
-      : [args: PropsWithCause<Msg>]
+      ? [args?: ConstructorArgs<Msg>]
+      : [args: ConstructorArgs<Msg>]
   ): FactoryTaggedErrorInstance<Tag, Msg, Base>
   /** Type guard for this error class */
   is(value: unknown): value is FactoryTaggedErrorInstance<Tag, Msg, Base>
@@ -282,6 +286,10 @@ const compileMessageInterpolator = (
  * throw new EmptyError() // no args required
  *
  * @example
+ * // Override the message for one instance. The fingerprint keeps the template.
+ * throw new EmptyError({ message: 'Upload failed', cause })
+ *
+ * @example
  * // Message omitted — caller provides message at construction time
  * class AppError extends createTaggedError({
  *   name: 'AppError',
@@ -364,6 +372,8 @@ export function createTaggedError<
   const serializableVarNames = varNames.filter(
     (varName) => !RESERVED_KEYS.has(varName),
   )
+  // A template with $message interpolates `message`; any other template lets it replace the message
+  const messageIsVariable = varNames.includes('message')
 
   class Tagged extends TypedBase {
     readonly _tag: Name = tag
@@ -380,10 +390,12 @@ export function createTaggedError<
     }
 
     constructor(args?: Record<string, unknown>) {
-      const interpolatedMessage = interpolate(args)
+      const override = messageIsVariable ? undefined : args?.message
+      const message =
+        typeof override === 'string' ? override : interpolate(args)
       const cause = args && 'cause' in args ? args.cause : undefined
 
-      super(interpolatedMessage, cause !== undefined ? { cause } : undefined)
+      super(message, cause !== undefined ? { cause } : undefined)
 
       // Assign all variables as properties, skipping reserved internal keys
       if (args) {
